@@ -1,5 +1,7 @@
-import { formatDuration } from "@t3tools/shared/orchestrationTiming";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import * as DateTime from "effect/DateTime";
+import { mFallback } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 
 import { summarizeToolGroup, type WorkLogPresentationEntry } from "../work-log/presentation.ts";
 
@@ -15,6 +17,7 @@ interface CallWorkRunHeader {
 /** The collapsed row of a run of tool work inside a call's transcript. */
 export function callWorkRunHeader(
   entries: ReadonlyArray<WorkLogPresentationEntry>,
+  resolve: MFunctionType = mFallback,
 ): CallWorkRunHeader {
   const startedAt = entries[0]!.createdAt;
   const startMs = Date.parse(startedAt);
@@ -28,11 +31,11 @@ export function callWorkRunHeader(
   }
   const summary = entries.every((entry) => entry.itemType === "reasoning")
     ? null
-    : summarizeToolGroup(entries).summary;
+    : summarizeToolGroup(entries, resolve).summary;
   return {
     live: entries.some((entry) => entry.toolLifecycleStatus === "inProgress"),
     startedAt,
-    duration: Number.isFinite(endMs - startMs) ? formatDuration(endMs - startMs) : null,
+    duration: Number.isFinite(endMs - startMs) ? formatDuration(endMs - startMs, resolve) : null,
     summary: summary === null ? null : summary.charAt(0).toLowerCase() + summary.slice(1),
   };
 }

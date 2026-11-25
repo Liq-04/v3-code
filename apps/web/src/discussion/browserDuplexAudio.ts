@@ -1,5 +1,7 @@
 import type { DuplexAudio } from "@t3tools/client-runtime/discussion";
+import { msg } from "gt-react";
 
+import { m } from "../i18n/messages";
 import captureWorkletUrl from "../speech/pcmWorklet.ts?worker&url";
 import playbackWorkletUrl from "./pcmPlaybackWorklet.ts?worker&url";
 
@@ -75,9 +77,9 @@ export function createBrowserDuplexAudio(input: { readonly microphoneId: string 
         const frame = toFrame(data);
         onFrame(frame.pcm, frame.level);
       };
-      captureNode.onprocessorerror = () => onError("Microphone processing failed.");
+      captureNode.onprocessorerror = () => onError(m(msg("Microphone processing failed.")));
       for (const track of media.getTracks())
-        track.addEventListener("ended", () => onError("The microphone disconnected."), {
+        track.addEventListener("ended", () => onError(m(msg("The microphone disconnected."))), {
           once: true,
         });
       context.createMediaStreamSource(media).connect(captureNode);

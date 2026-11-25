@@ -14,7 +14,9 @@ import {
 import type { DiscussionId, EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { useAtomValue } from "@effect/atom-react";
 import { Atom } from "effect/reactivity";
+import { msg } from "gt-react";
 
+import { m } from "../i18n/messages";
 import { toastManager } from "../components/ui/toast";
 import { getClientSettings } from "../hooks/useSettings";
 import { appAtomRegistry } from "../rpc/atomRegistry";
@@ -42,7 +44,7 @@ async function runOrThrow<W, A, E>(command: AtomCommand<W, A, E>, input: W, labe
     reportFailure: false,
   });
   if (result._tag === "Success") return result.value;
-  if (isAtomCommandInterrupted(result)) throw new Error("The request was cancelled.");
+  if (isAtomCommandInterrupted(result)) throw new Error(m(msg("The request was cancelled.")));
   const error = squashAtomCommandFailure(result);
   throw error instanceof Error ? error : new Error(`Could not ${label}.`);
 }
@@ -59,7 +61,8 @@ function discussionEnvironment(environmentId: EnvironmentId): DiscussionEnvironm
       ).discussionId,
     streamUrl: (discussionId) => {
       const prepared = readPreparedConnection(environmentId);
-      if (prepared === null) return Promise.reject(new Error("The environment is not connected."));
+      if (prepared === null)
+        return Promise.reject(new Error(m(msg("The environment is not connected."))));
       return runEnvironmentSpeech(getEnvironmentDiscussionStreamUrl(prepared, discussionId));
     },
     end: async (input) => {
@@ -110,7 +113,7 @@ export function startDiscussionCall(threadRef: ScopedThreadRef): { readonly erro
       error:
         current?.threadKey === scopedThreadKey(threadRef)
           ? null
-          : "You are already on a call in another thread. End it first.",
+          : m(msg("You are already on a call in another thread. End it first.")),
     };
   const settings = getClientSettings();
   const call = openDiscussion({
@@ -119,6 +122,7 @@ export function startDiscussionCall(threadRef: ScopedThreadRef): { readonly erro
     audio: createBrowserDuplexAudio({ microphoneId: settings.voiceMicrophone }),
     micMode: settings.discussionMicMode,
     endOfSpeechMs: settings.discussionEndOfSpeechMs,
+    resolve: m,
   });
   const active = { threadRef, threadKey: scopedThreadKey(threadRef), call };
   // A call that ended cleanly leaves; a failed one stays so its strip can say why.
@@ -173,8 +177,8 @@ export function toggleDiscussionCall(
     void endDiscussionCall(threadRef, discussionId).catch((error: unknown) =>
       toastManager.add({
         type: "error",
-        title: "Could not end the call",
-        description: error instanceof Error ? error.message : "Try again.",
+        title: m(msg("Could not end the call")),
+        description: error instanceof Error ? error.message : m(msg("Try again.")),
       }),
     );
     return;

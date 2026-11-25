@@ -1,7 +1,11 @@
 import type { CodeMapPathMark, CodeMapSprite } from "@t3tools/client-runtime/state/code-map";
 import type { ThreadId } from "@t3tools/contracts";
 
+import { msg, T, useGT, Var } from "gt-react";
+
 import { DiffStatLabel } from "~/components/chat/DiffStatLabel";
+
+import { m, type MessageResolver } from "~/i18n/messages";
 
 import type { SpriteHover } from "./CodeMapSprites";
 import type { Size } from "./mapCamera";
@@ -16,13 +20,20 @@ export interface SpriteCardChanges {
   readonly deletions: number;
 }
 
-export function spriteStatus(sprite: Pick<CodeMapSprite, "state" | "op" | "path">): string {
-  if (sprite.state === "waiting") return "Needs your input";
-  if (sprite.path === null) return sprite.state === "thinking" ? "Thinking" : "Working";
+export function spriteStatus(
+  sprite: Pick<CodeMapSprite, "state" | "op" | "path">,
+  resolve: MessageResolver = m,
+): string {
+  if (sprite.state === "waiting") return resolve(msg("Needs your input"));
+  if (sprite.path === null) {
+    return sprite.state === "thinking" ? resolve(msg("Thinking")) : resolve(msg("Working"));
+  }
   const name = sprite.path.slice(sprite.path.lastIndexOf("/") + 1);
-  if (sprite.state === "idle") return `Idle · last at ${name}`;
-  if (sprite.state === "thinking") return `Thinking · last at ${name}`;
-  return `Working · ${sprite.op === "edit" ? "Editing" : "Reading"} ${name}`;
+  if (sprite.state === "idle") return resolve(msg("Idle · last at {name}", { name }));
+  if (sprite.state === "thinking") return resolve(msg("Thinking · last at {name}", { name }));
+  return sprite.op === "edit"
+    ? resolve(msg("Working · Editing {name}", { name }))
+    : resolve(msg("Working · Reading {name}", { name }));
 }
 
 /** What the thread's checkout changed since the map's base, or null when nothing did. */
@@ -55,6 +66,7 @@ export function CodeMapSpriteCard(props: {
   readonly parentTitle: string | null;
 }) {
   const { anchor, bounds, changes } = props;
+  const gt = useGT();
   const width = Math.min(CARD_WIDTH, bounds.width - EDGE * 2);
   const left = Math.max(
     EDGE,
@@ -74,7 +86,11 @@ export function CodeMapSpriteCard(props: {
     >
       <div className="truncate font-medium">{props.title}</div>
       {props.parentTitle === null ? null : (
-        <div className="truncate text-muted-foreground">Subagent of {props.parentTitle}</div>
+        <div className="truncate text-muted-foreground">
+          <T>
+            Subagent of <Var>{props.parentTitle}</Var>
+          </T>
+        </div>
       )}
       {props.projectName === null ? null : (
         <div className="truncate text-muted-foreground">{props.projectName}</div>
@@ -83,7 +99,9 @@ export function CodeMapSpriteCard(props: {
       {changes === null ? null : (
         <div className="flex items-center gap-1.5 text-muted-foreground">
           <span>
-            {changes.files} {changes.files === 1 ? "file" : "files"} changed
+            {gt("{count, plural, one {{count} file changed} other {{count} files changed}}", {
+              count: changes.files,
+            })}
           </span>
           <DiffStatLabel
             additions={changes.insertions}

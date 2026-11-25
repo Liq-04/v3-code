@@ -1,8 +1,10 @@
 import * as Schema from "effect/Schema";
 import { threadColor, type CodeMapPathMark } from "@t3tools/client-runtime/state/code-map";
 import type { ThreadId } from "@t3tools/contracts";
+import { msg } from "gt-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
+import { m, type MessageResolver } from "~/i18n/messages";
 import { subscribeRenderedAppearance } from "~/hooks/useTheme";
 import { projectIconColorValue } from "~/projectIconColors";
 
@@ -35,6 +37,7 @@ export function markView(
   scope: MapScope,
   finished: ReadonlySet<ThreadId>,
   titleOf: (threadId: ThreadId) => string,
+  resolve: MessageResolver = m,
 ): MarkView {
   const mine = mark.sets.some((set) => set.threadIds.includes(threadId));
   const overlap = mark.sets.length > 1;
@@ -45,10 +48,15 @@ export function markView(
     strong: (scope === "all" || mine || overlap) && !allFinished,
     isNew: mark.isNew,
     threadId: mark.sets[0]!.threadIds[0]!,
-    label: `${mark.path}, changed in ${mark.sets
-      .flatMap((set) => set.threadIds)
-      .map(titleOf)
-      .join(", ")}`,
+    label: resolve(
+      msg("{path}, changed in {threads}", {
+        path: mark.path,
+        threads: mark.sets
+          .flatMap((set) => set.threadIds)
+          .map(titleOf)
+          .join(", "),
+      }),
+    ),
   };
 }
 

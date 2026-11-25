@@ -4,6 +4,7 @@ import { threadColor, type CodeMapSprite } from "@t3tools/client-runtime/state/c
 import type { ScopedProjectRef, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
+import { T, useGT, useMessages } from "gt-react";
 import { MapIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
@@ -80,15 +81,20 @@ function CodeMapUnavailable(props: {
   const { baseKey, chosenBaseRef, message } = props.view;
   const refresh = useAtomRefresh(codeMapSnapshotAtom(props.projectRef, chosenBaseRef));
   const setBase = useAtomSet(codeMapBasesAtom);
+  const gt = useGT();
   return (
     <Empty size="compact" className="min-h-0">
       <EmptyMedia variant="icon">
         <MapIcon />
       </EmptyMedia>
       <EmptyHeader>
-        <EmptyTitle>Map unavailable</EmptyTitle>
+        <EmptyTitle>
+          <T>Map unavailable</T>
+        </EmptyTitle>
         <EmptyDescription>
-          {chosenBaseRef === null ? message : `${message} The map's base is ${chosenBaseRef}.`}
+          {chosenBaseRef === null
+            ? message
+            : gt("{message} The map's base is {base}.", { message, base: chosenBaseRef })}
         </EmptyDescription>
       </EmptyHeader>
       <button
@@ -96,7 +102,7 @@ function CodeMapUnavailable(props: {
         className="text-xs text-muted-foreground underline-offset-2 hover:underline"
         onClick={refresh}
       >
-        Try again
+        <T>Try again</T>
       </button>
       {chosenBaseRef === null ? null : (
         <button
@@ -104,7 +110,7 @@ function CodeMapUnavailable(props: {
           className="text-xs text-muted-foreground underline-offset-2 hover:underline"
           onClick={() => setBase({ baseKey, baseRef: null })}
         >
-          Use the default branch
+          <T>Use the default branch</T>
         </button>
       )}
     </Empty>
@@ -118,9 +124,6 @@ interface WorldCache {
   readonly world: World;
 }
 
-const verbOf = (op: CodeMapSprite["op"]) =>
-  op === "read" ? "Read" : op === "edit" ? "Edit" : null;
-
 function toSpriteInput(
   sprite: CodeMapSprite,
   threadId: ThreadId,
@@ -131,7 +134,7 @@ function toSpriteInput(
     threadId: sprite.threadId,
     path: sprite.path,
     home: sprite.home,
-    verb: verbOf(sprite.op),
+    op: sprite.op,
     kind: sprite.kind,
     parentThreadId: sprite.parentThreadId,
     color: colorOf(sprite.colorThreadId),
@@ -166,6 +169,8 @@ function CodeMapStage(props: {
   const { threadRef, view } = props;
   const { model } = view;
   const router = useRouter();
+  const gt = useGT();
+  const m = useMessages();
   const project = useProject(props.projectRef);
   const selectedPath = useSelectedCodeMapPath(threadRef);
   const hoveredPath = useCodeMapFocusStore((state) => state.hoveredPath);
@@ -178,7 +183,7 @@ function CodeMapStage(props: {
   const [standingByThread, setStandingByThread] = useState(NO_PATHS);
   const [spriteHover, setSpriteHover] = useState<SpriteHover | null>(null);
 
-  const titleOf = (threadId: ThreadId) => view.threadTitles.get(threadId) || "Untitled thread";
+  const titleOf = (threadId: ThreadId) => view.threadTitles.get(threadId) || gt("Untitled thread");
 
   const observeBox = (element: HTMLDivElement | null) => {
     if (!element) return;
@@ -233,7 +238,7 @@ function CodeMapStage(props: {
 
   const finished = new Set(model.threads.filter((t) => t.finished).map((t) => t.threadId));
   const marks = model.marks.map((mark) =>
-    markView(mark, threadRef.threadId, scope, finished, titleOf),
+    markView(mark, threadRef.threadId, scope, finished, titleOf, m),
   );
   const marksByPath = new Map(marks.map((mark) => [mark.path, mark]));
   const reads = model.reads.map((read) => ({
@@ -286,26 +291,30 @@ function CodeMapStage(props: {
           chosenBaseRef={view.chosenBaseRef}
         />
         <Button variant="ghost-muted" size="xs" className="ml-auto" onClick={fit}>
-          Fit
+          <T>Fit</T>
         </Button>
         <Toggle
           variant="ghost"
           pressed={follow}
           onPressedChange={setFollow}
-          aria-label="Follow this thread"
+          aria-label={gt("Follow this thread")}
         >
-          Follow
+          <T>Follow</T>
         </Toggle>
         <ToggleGroup
-          aria-label="Map scope"
+          aria-label={gt("Map scope")}
           value={[scope]}
           onValueChange={(next) => {
             const value = next[0];
             if (value === "thread" || value === "all") setScope(value);
           }}
         >
-          <ScopeToggle value="thread">This thread</ScopeToggle>
-          <ScopeToggle value="all">All</ScopeToggle>
+          <ScopeToggle value="thread">
+            <T>This thread</T>
+          </ScopeToggle>
+          <ScopeToggle value="all">
+            <T>All</T>
+          </ScopeToggle>
         </ToggleGroup>
       </div>
       <div
@@ -339,7 +348,7 @@ function CodeMapStage(props: {
             bounds={box}
             title={titleOf(hoveredSprite.threadId)}
             projectName={view.threadProjectNames.get(hoveredSprite.threadId) ?? null}
-            status={spriteStatus(hoveredSprite)}
+            status={spriteStatus(hoveredSprite, m)}
             changes={threadChanges(model.marks, hoveredSprite.threadId)}
             parentTitle={
               hoveredSprite.parentThreadId === null ? null : titleOf(hoveredSprite.parentThreadId)

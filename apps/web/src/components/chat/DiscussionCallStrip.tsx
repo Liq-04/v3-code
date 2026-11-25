@@ -2,6 +2,7 @@ import { useAtomValue } from "@effect/atom-react";
 import type { DiscussionCall, DiscussionCallState } from "@t3tools/client-runtime/discussion";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { AudioLinesIcon, MicIcon, MicOffIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
@@ -16,13 +17,13 @@ import { toastManager } from "../ui/toast";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { ComposerBanner } from "./ComposerBanner";
 
-const PHASE_LABELS: Record<DiscussionCallState["phase"], string> = {
-  listening: "Listening",
-  hearing: "You're talking",
-  thinking: "Thinking",
-  waiting: "Waiting for your approval",
-  speaking: "Speaking",
-};
+const PHASE_LABELS = {
+  listening: msg("Listening"),
+  hearing: msg("You're talking"),
+  thinking: msg("Thinking"),
+  waiting: msg("Waiting for your approval"),
+  speaking: msg("Speaking"),
+} satisfies Record<DiscussionCallState["phase"], string>;
 
 const PHASE_DOT: Record<DiscussionCallState["phase"], string> = {
   listening: "text-success",
@@ -91,6 +92,8 @@ export function DiscussionCallBanner({
   readonly call: DiscussionCall;
   readonly onDismiss: () => void;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const state = useAtomValue(call.state);
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   const meterRef = useRef<HTMLSpanElement>(null);
@@ -118,11 +121,11 @@ export function DiscussionCallBanner({
             </ComposerBanner.Icon>
             <ComposerBanner.Content>
               <span className="min-w-0 truncate font-medium">
-                {state.error ?? "The call failed."}
+                {state.error ?? gt("The call failed.")}
               </span>
             </ComposerBanner.Content>
             <ComposerBanner.Actions>
-              <ComposerBanner.Dismiss aria-label="Dismiss call error" onClick={onDismiss} />
+              <ComposerBanner.Dismiss aria-label={gt("Dismiss call error")} onClick={onDismiss} />
             </ComposerBanner.Actions>
           </ComposerBanner.Row>
         </ComposerBanner.Root>
@@ -139,8 +142,8 @@ export function DiscussionCallBanner({
     } catch (error) {
       toastManager.add({
         type: "error",
-        title: "Could not end the call",
-        description: error instanceof Error ? error.message : "Try again.",
+        title: gt("Could not end the call"),
+        description: error instanceof Error ? error.message : gt("Try again."),
       });
     }
   };
@@ -153,7 +156,7 @@ export function DiscussionCallBanner({
   return (
     <ComposerBanner.Attachment>
       <ComposerBanner.Root
-        aria-label="Discussion call"
+        aria-label={gt("Discussion call")}
         density="comfortable"
         data-chat-composer-collapsed-controls="true"
       >
@@ -165,7 +168,7 @@ export function DiscussionCallBanner({
           </ComposerBanner.Icon>
           <ComposerBanner.Content className="whitespace-nowrap">
             <span role="status" className="flex-none font-medium">
-              {live ? PHASE_LABELS[state.phase] : "Connecting…"}
+              {live ? m(PHASE_LABELS[state.phase]) : gt("Connecting…")}
             </span>
             {state.caption && state.caption.text ? (
               <>
@@ -199,7 +202,13 @@ export function DiscussionCallBanner({
                 onPointerUp={() => call.release()}
                 onPointerCancel={() => call.release()}
               >
-                {talkKey ? `Hold to talk (${talkKey})` : "Hold to talk"}
+                {talkKey ? (
+                  <T>
+                    Hold to talk (<Var>{talkKey}</Var>)
+                  </T>
+                ) : (
+                  <T>Hold to talk</T>
+                )}
               </Button>
             ) : null}
             <Tooltip>
@@ -212,19 +221,19 @@ export function DiscussionCallBanner({
                     disabled={!live}
                     onClick={switchMode}
                   >
-                    {push ? "Push to talk" : "Open mic"}
+                    {push ? <T>Push to talk</T> : <T>Open mic</T>}
                   </Button>
                 }
               />
               <TooltipPopup side="top">
-                {push ? "Switch to open mic" : "Switch to push to talk"}
+                {push ? <T>Switch to open mic</T> : <T>Switch to push to talk</T>}
               </TooltipPopup>
             </Tooltip>
             <Button
               type="button"
               size="icon-xs"
               variant="ghost"
-              aria-label={state.muted ? "Unmute" : "Mute"}
+              aria-label={state.muted ? gt("Unmute") : gt("Mute")}
               aria-pressed={state.muted}
               disabled={!live}
               onClick={() => call.setMuted(!state.muted)}
@@ -237,7 +246,7 @@ export function DiscussionCallBanner({
               variant="destructive-outline"
               onClick={() => void end()}
             >
-              End
+              <T>End</T>
             </Button>
           </ComposerBanner.Actions>
         </ComposerBanner.Row>

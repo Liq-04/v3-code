@@ -8,6 +8,8 @@ import {
   type DiscussionSpeaker,
   type ThreadId,
 } from "@t3tools/contracts";
+import { mFallback, msg } from "gt-i18n";
+import type { MFunctionType } from "gt-i18n/types";
 import {
   type EndpointerInput,
   type EndpointerState,
@@ -108,8 +110,10 @@ export function openDiscussion(input: {
   readonly micMode: DiscussionMicMode;
   readonly endOfSpeechMs: number;
   readonly createSocket?: (url: string) => WebSocket;
+  readonly resolve?: MFunctionType;
 }): DiscussionCall {
   const { audio, environment, threadId } = input;
+  const resolve = input.resolve ?? mFallback;
   let state: DiscussionCallState = {
     status: "starting",
     discussionId: null,
@@ -243,7 +247,7 @@ export function openDiscussion(input: {
         onError: fail,
       });
     } catch (error) {
-      fail(errorMessage(error, "Could not open the microphone."));
+      fail(errorMessage(error, resolve(msg("Could not open the microphone."))));
       return;
     }
     if (closed) return;
@@ -251,7 +255,7 @@ export function openDiscussion(input: {
     try {
       discussionId = await environment.start(threadId);
     } catch (error) {
-      fail(errorMessage(error, "Could not start the discussion."));
+      fail(errorMessage(error, resolve(msg("Could not start the discussion."))));
       return;
     }
     // Hung up, or the microphone failed, while the environment was starting the call.
@@ -265,7 +269,7 @@ export function openDiscussion(input: {
     try {
       url = await environment.streamUrl(discussionId);
     } catch (error) {
-      fail(errorMessage(error, "Could not connect the call."));
+      fail(errorMessage(error, resolve(msg("Could not connect the call."))));
       return void abandon();
     }
     if (closed) return void abandon();
@@ -279,8 +283,8 @@ export function openDiscussion(input: {
     });
     next.addEventListener("message", onMessage);
     // The environment ends a call whose socket stays gone, so a drop is not hung up here.
-    next.addEventListener("close", () => fail("The call connection closed."));
-    next.addEventListener("error", () => fail("The call connection failed."));
+    next.addEventListener("close", () => fail(resolve(msg("The call connection closed."))));
+    next.addEventListener("error", () => fail(resolve(msg("The call connection failed."))));
   };
   void connect();
 

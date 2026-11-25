@@ -34,8 +34,10 @@ import {
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
+import { msg } from "gt-react";
 
 import { connectionAtomRuntime } from "../connection/runtime";
+import { m } from "../i18n/messages";
 import { getLocalStorageItem, setLocalStorageItem } from "../hooks/useLocalStorage";
 import { environmentProjects } from "./projects";
 import { formatEnvironmentQueryError } from "./query";
@@ -330,7 +332,7 @@ const threadOverlapsFamily = Atom.family((key: string) => {
       path,
       otherTitles: threadIds
         .filter((id) => id !== threadRef.threadId)
-        .map((id) => group.threads.find((t) => t.id === id)?.title || "Untitled thread"),
+        .map((id) => group.threads.find((t) => t.id === id)?.title || m(msg("Untitled thread"))),
     }));
     const previous = Option.getOrNull(get.self<ReadonlyArray<ThreadOverlap>>());
     if (result.length === 0) return NO_OVERLAPS;

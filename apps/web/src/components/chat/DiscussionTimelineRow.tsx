@@ -9,8 +9,10 @@ import {
 } from "@t3tools/shared/discussion/transcript";
 import * as DateTime from "effect/DateTime";
 import { AudioLinesIcon, ChevronRightIcon } from "lucide-react";
+import { msg, T, useGT, useMessages, Var } from "gt-react";
 import { use, useState } from "react";
 
+import type { MessageResolver } from "~/i18n/messages";
 import { cn } from "~/lib/utils";
 import type { WorkLogEntry } from "../../session-logic";
 import { environmentThreadDetails } from "../../state/threads";
@@ -24,12 +26,12 @@ type DiscussionItem = Extract<OrchestrationV2TurnItem, { readonly type: "discuss
 const NO_MESSAGES: never[] = [];
 const NO_WORK: never[] = [];
 
-function durationLabel(item: DiscussionItem): string | null {
+function durationLabel(item: DiscussionItem, resolve: MessageResolver): string | null {
   if (item.startedAt === null || item.completedAt === null) return null;
   const minutes = Math.round(
     (DateTime.toEpochMillis(item.completedAt) - DateTime.toEpochMillis(item.startedAt)) / 60_000,
   );
-  return minutes < 1 ? "under a minute" : `${minutes} min`;
+  return minutes < 1 ? resolve(msg("under a minute")) : resolve(msg("{minutes} min", { minutes }));
 }
 
 /** A run of the agent's tool work, collapsed like the timeline's "Worked for" row. */
@@ -41,11 +43,12 @@ function CallWorkRun({
   readonly entries: WorkLogEntry[];
 }) {
   const ctx = use(TimelineRowCtx);
+  const m = useMessages();
   const groupId = `discussion-work:${entries[0]!.id}`;
   const [expanded, setExpanded] = useState(() =>
     ctx.workGroupViewState.expandedEntries.has(groupId),
   );
-  const header = callWorkRunHeader(entries);
+  const header = callWorkRunHeader(entries, m);
   const toggleExpanded = (open: boolean) => {
     ctx.onToggleWorkEntry(rowId, expanded);
     if (open) ctx.workGroupViewState.expandedEntries.add(groupId);
@@ -61,13 +64,15 @@ function CallWorkRun({
         />
         <span className="shrink-0">
           {header.live ? (
-            <>
+            <T>
               Working for <WorkingTimer createdAt={header.startedAt} />
-            </>
+            </T>
           ) : header.duration === null ? (
-            "Worked"
+            <T>Worked</T>
           ) : (
-            `Worked for ${header.duration}`
+            <T>
+              Worked for <Var>{header.duration}</Var>
+            </T>
           )}
         </span>
         {header.summary === null ? null : (
@@ -112,7 +117,7 @@ function TranscriptEntries({
                 entry.line.speaker === "user" ? "text-muted-foreground" : "text-warning",
               )}
             >
-              {entry.line.speaker === "user" ? "You" : "Agent"}
+              {entry.line.speaker === "user" ? <T>You</T> : <T>Agent</T>}
             </span>
             {entry.line.speaker === "user" ? (
               <span className="whitespace-pre-wrap wrap-anywhere text-sm">{entry.line.text}</span>
@@ -144,6 +149,8 @@ export function DiscussionTimelineRow({
   readonly callWork?: ReadonlyArray<WorkLogEntry> | undefined;
   readonly cwd: string | undefined;
 }) {
+  const gt = useGT();
+  const m = useMessages();
   const threadRef = scopeThreadRef(environmentId, item.threadId);
   const messages = useAtomValue(
     environmentThreadDetails.threadAtom(threadRef),
@@ -158,43 +165,45 @@ export function DiscussionTimelineRow({
   if (item.discussionStatus === "live") {
     return (
       <section
-        aria-label="Live discussion"
+        aria-label={gt("Live discussion")}
         data-v2-item-type="discussion"
         className="my-2 grid gap-2 border-s-2 border-warning ps-4"
       >
         <span className="flex items-center gap-1.5 text-xs font-medium text-warning">
           <AudioLinesIcon aria-hidden className="size-3.5" />
-          Discussion · live
+          <T>Discussion · live</T>
         </span>
         {lineCount > 0 ? (
           <TranscriptEntries rowId={rowId} entries={entries} cwd={cwd} threadRef={threadRef} />
         ) : (
-          <span className="text-sm text-muted-foreground">Talk to start.</span>
+          <span className="text-sm text-muted-foreground">
+            <T>Talk to start.</T>
+          </span>
         )}
       </section>
     );
   }
 
-  const duration = durationLabel(item);
+  const duration = durationLabel(item, m);
   return (
     <section
-      aria-label="Discussion"
+      aria-label={gt("Discussion")}
       data-v2-item-type="discussion"
       className="my-2 grid gap-2 rounded-xl border bg-card px-4 py-3"
     >
       <span className="flex items-center gap-1.5 text-xs font-medium text-warning">
         <AudioLinesIcon aria-hidden className="size-3.5" />
-        {duration === null ? "Discussion" : `Discussion · ${duration}`}
+        {duration === null ? gt("Discussion") : gt("Discussion · {duration}", { duration })}
       </span>
       {item.discussionStatus === "lost" ? (
         <p className="text-sm text-muted-foreground">
-          The call ended when the server restarted, so it has no summary.
+          <T>The call ended when the server restarted, so it has no summary.</T>
         </p>
       ) : item.summary ? (
         <ChatMarkdown text={item.summary} cwd={cwd} threadRef={threadRef} />
       ) : (
         <p className="text-sm text-muted-foreground">
-          {item.status === "failed" ? "No summary was written." : "Writing the summary…"}
+          {item.status === "failed" ? <T>No summary was written.</T> : <T>Writing the summary…</T>}
         </p>
       )}
       {lineCount > 0 ? (
@@ -204,7 +213,10 @@ export function DiscussionTimelineRow({
               aria-hidden
               className="size-3 transition-transform group-data-panel-open:rotate-90"
             />
-            Transcript · {lineCount} {lineCount === 1 ? "line" : "lines"}
+            {gt(
+              "{count, plural, one {Transcript · {count} line} other {Transcript · {count} lines}}",
+              { count: lineCount },
+            )}
           </CollapsibleTrigger>
           <CollapsiblePanel>
             <div className="pt-2">

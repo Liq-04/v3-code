@@ -16,11 +16,13 @@ import {
   discussionTranscript,
   discussionTranscriptEntries,
 } from "@t3tools/shared/discussion/transcript";
-import { formatDuration } from "@t3tools/shared/orchestrationTiming";
+import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { Atom } from "effect/reactivity";
+import { msg, useGT, useMessages } from "gt-react-native";
 import { useMemo, useState, type ReactNode } from "react";
 import { Pressable, View, type ColorValue } from "react-native";
 
+import { m } from "../../i18n/messages";
 import { AppText as Text } from "../../components/ui/AppText";
 import { SymbolView } from "../../components/ui/AppSymbol";
 import { Button } from "../../components/ui/Button";
@@ -47,7 +49,10 @@ function discussionAtom(ref: ScopedThreadRef) {
 function alertOnFailure(result: AtomCommandResult<unknown, unknown>) {
   if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
     const error = squashAtomCommandFailure(result);
-    Dialog.alert("Could not end the call", error instanceof Error ? error.message : "Try again.");
+    Dialog.alert(
+      m(msg("Could not end the call")),
+      error instanceof Error ? error.message : m(msg("Try again.")),
+    );
   }
 }
 
@@ -60,6 +65,7 @@ export function ThreadDiscussionBar(props: {
   readonly canOperateThread: boolean;
 }) {
   const { threadRef } = props;
+  const gt = useGT();
   const markerAtom = useMemo(
     () => (threadRef === null ? NO_DISCUSSION_ATOM : discussionAtom(threadRef)),
     [threadRef],
@@ -87,9 +93,14 @@ export function ThreadDiscussionBar(props: {
         tintColorClassName="accent-foreground-muted"
       />
       <Text className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-        On a call · audio on {discussion.heldBy}
+        {gt("On a call · audio on {device}", { device: discussion.heldBy })}
       </Text>
-      <Button label="End" tone="text" disabled={busy || !props.canOperateThread} onPress={end} />
+      <Button
+        label={gt("End")}
+        tone="text"
+        disabled={busy || !props.canOperateThread}
+        onPress={end}
+      />
     </View>
   );
 }
@@ -108,15 +119,22 @@ function CallWorkRun(props: {
   readonly iconColor: ColorValue;
 }) {
   const { activities, work } = props;
+  const gt = useGT();
+  const messages = useMessages();
   const key = `discussion-work:${activities[0]!.id}`;
-  const header = callWorkRunHeader(activities.map((activity) => activity.workEntry));
+  const header = callWorkRunHeader(
+    activities.map((activity) => activity.workEntry),
+    messages,
+  );
   const now = useVisibleSecondClock(header.live);
   const expanded = work.isExpanded(key);
   const label = header.live
-    ? `Working for ${formatDuration(Math.max(0, now - Date.parse(header.startedAt)))}`
+    ? gt("Working for {duration}", {
+        duration: formatDuration(Math.max(0, now - Date.parse(header.startedAt)), messages),
+      })
     : header.duration === null
-      ? "Worked"
-      : `Worked for ${header.duration}`;
+      ? gt("Worked")
+      : gt("Worked for {duration}", { duration: header.duration });
   return (
     <View>
       <Pressable
@@ -163,6 +181,7 @@ export function DiscussionCard(props: {
     environmentThreadDetails.threadAtom(ref),
     (thread) => thread?.projection.messages,
   );
+  const gt = useGT();
   const [open, setOpen] = useState(false);
   if (item.type !== "discussion") return null;
   const lines = messages ? discussionTranscript(messages, item.discussionId) : [];
@@ -181,7 +200,7 @@ export function DiscussionCard(props: {
         ) : (
           <View key={entry.line.messageId} className="gap-0.5">
             <Text className="text-xs font-medium text-foreground-muted">
-              {entry.line.speaker === "user" ? "You" : "Agent"}
+              {entry.line.speaker === "user" ? gt("You") : gt("Agent")}
             </Text>
             <Text selectable className="text-sm text-foreground">
               {entry.line.text}
@@ -201,7 +220,7 @@ export function DiscussionCard(props: {
           type="monochrome"
         />
         <Text className="text-xs font-medium text-foreground-muted">
-          {live ? "Discussion · live" : "Discussion"}
+          {live ? gt("Discussion · live") : gt("Discussion")}
         </Text>
       </View>
       {live ? (
@@ -210,8 +229,8 @@ export function DiscussionCard(props: {
         <>
           <Text selectable className="text-sm text-foreground">
             {item.discussionStatus === "lost"
-              ? "The call ended when the server restarted, so it has no summary."
-              : (item.summary ?? "No summary yet.")}
+              ? gt("The call ended when the server restarted, so it has no summary.")
+              : (item.summary ?? gt("No summary yet."))}
           </Text>
           {lines.length > 0 ? (
             <Pressable
@@ -220,7 +239,9 @@ export function DiscussionCard(props: {
               onPress={() => setOpen((value) => !value)}
             >
               <Text className="text-xs text-foreground-muted">
-                {open ? "Hide transcript" : `Transcript · ${lines.length} lines`}
+                {open
+                  ? gt("Hide transcript")
+                  : gt("Transcript · {count} lines", { count: lines.length })}
               </Text>
             </Pressable>
           ) : null}

@@ -1,5 +1,6 @@
 import { discussionFold } from "@t3tools/client-runtime/discussion";
 import type { DiscussionId } from "@t3tools/contracts";
+import { useLocale, useMessages } from "gt-react";
 import { useState } from "react";
 import {
   deriveTimelineEntriesFromVisibleTurnItemsWithState,
@@ -71,24 +72,30 @@ function withoutDiscussionFolds(
 
 export function useIncrementalTimelineEntries(
   threadKey: string | null,
-  input: TimelineEntriesInput,
+  timelineInput: TimelineEntriesInput,
 ): TimelineEntries {
+  // Keyed on the locale: without a GTProvider, useMessages() returns a new function every render.
+  const locale = useLocale();
+  const resolve = useMessages();
+  const input = { ...timelineInput, resolve: timelineInput.resolve ?? resolve };
   const [state, setState] = useState(() => {
     const projection = deriveTimelineEntriesFromVisibleTurnItemsWithState(input);
     return {
       threadKey,
+      locale,
       projection,
       visible: withoutDiscussionFolds(input, projection.entries, []),
     };
   });
-  if (state.threadKey === threadKey && sameInput(state.projection.input, input)) {
+  const reusable = state.threadKey === threadKey && state.locale === locale;
+  if (reusable && sameInput(state.projection.input, input)) {
     return state.visible;
   }
   const projection = deriveTimelineEntriesFromVisibleTurnItemsWithState(
     input,
-    state.threadKey === threadKey ? state.projection : null,
+    reusable ? state.projection : null,
   );
   const visible = withoutDiscussionFolds(input, projection.entries, state.visible);
-  setState({ threadKey, projection, visible });
+  setState({ threadKey, locale, projection, visible });
   return visible;
 }

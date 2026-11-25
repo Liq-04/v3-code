@@ -1,6 +1,7 @@
 import { useAtomSet } from "@effect/atom-react";
 import type { EnvironmentId } from "@t3tools/contracts";
 import { GitBranchIcon } from "lucide-react";
+import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
 import { BranchPicker, BranchPickerRefItem } from "~/components/BranchPicker";
@@ -21,6 +22,7 @@ export function CodeMapBasePicker(props: {
   readonly chosenBaseRef: string | null;
 }) {
   const { environmentId, cwd, baseKey, baseRef, defaultBaseRef, chosenBaseRef } = props;
+  const gt = useGT();
   const setBase = useAtomSet(codeMapBasesAtom);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -35,11 +37,14 @@ export function CodeMapBasePicker(props: {
   const statusText =
     branches.error ??
     (branches.isPending && branches.data === null
-      ? "Loading refs..."
+      ? gt("Loading refs...")
       : branches.isFetchingNextPage
-        ? "Loading more refs..."
+        ? gt("Loading more refs...")
         : hasNextPage
-          ? `Showing ${branches.refs.length} of ${branches.data?.totalCount} refs`
+          ? gt("Showing {shown} of {total} refs", {
+              shown: branches.refs.length,
+              total: branches.data?.totalCount ?? 0,
+            })
           : null);
   const handleOpenChange = (next: boolean) => {
     setOpen(next);
@@ -78,7 +83,7 @@ export function CodeMapBasePicker(props: {
         }}
       >
         <ComboboxTrigger
-          aria-label="Map base branch"
+          aria-label={gt("Map base branch")}
           disabled={cwd === null}
           render={<Button variant="ghost-muted" size="xs" />}
           className="min-w-0"
@@ -91,7 +96,9 @@ export function CodeMapBasePicker(props: {
       </BranchPicker>
       {chosenBaseRef !== null && defaultBaseRef !== null ? (
         <Button variant="ghost-muted" size="xs" onClick={() => setBase({ baseKey, baseRef: null })}>
-          Reset to {defaultBaseRef}
+          <T>
+            Reset to <Var>{defaultBaseRef}</Var>
+          </T>
         </Button>
       ) : null}
     </>

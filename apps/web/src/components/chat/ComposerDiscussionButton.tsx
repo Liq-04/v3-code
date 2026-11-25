@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import type { ResolvedKeybindingsConfig, ScopedThreadRef } from "@t3tools/contracts";
+import { useGT } from "gt-react";
 import { PhoneIcon } from "lucide-react";
 
 import { startDiscussionCall, useDiscussionHeldHere } from "../../discussion/activeDiscussion";
@@ -20,6 +21,7 @@ export function ComposerDiscussionButton({
   readonly disabled: boolean;
   readonly keybindings: ResolvedKeybindingsConfig;
 }) {
+  const gt = useGT();
   const onCall = useQuietThreadProjection(threadRef)?.projection.thread.discussion != null;
   const heldHere = useDiscussionHeldHere(threadRef);
   const allowed = useAtomValue(
@@ -37,7 +39,7 @@ export function ComposerDiscussionButton({
             type="button"
             size="icon-sm"
             variant="ghost"
-            aria-label="Start discussion"
+            aria-label={gt("Start discussion")}
             disabled={disabled}
             onPointerDown={(event) => event.preventDefault()}
             onClick={() => {
@@ -51,8 +53,7 @@ export function ComposerDiscussionButton({
         }
       />
       <TooltipPopup side="top">
-        Start discussion
-        {shortcut ? ` (${shortcut})` : ""}
+        {shortcut ? gt("Start discussion ({shortcut})", { shortcut }) : gt("Start discussion")}
       </TooltipPopup>
     </Tooltip>
   );

@@ -1,6 +1,9 @@
 import type { CodeMapPlace, CodeMapSprite } from "@t3tools/client-runtime/state/code-map";
 import type { ThreadId } from "@t3tools/contracts";
+import { msg } from "gt-react";
 import { useEffect, useState } from "react";
+
+import { m } from "~/i18n/messages";
 
 import type { CameraStore } from "./mapCamera";
 import type { World } from "./mapWorld";
@@ -10,7 +13,7 @@ export interface SpriteInput {
   readonly path: string | null;
   /** Where a sprite with no position yet stands until a path names its place. */
   readonly home: CodeMapPlace | null;
-  readonly verb: string | null;
+  readonly op: CodeMapSprite["op"];
   readonly kind: "agent" | "subagent";
   readonly parentThreadId: ThreadId | null;
   readonly color: string;
@@ -385,7 +388,11 @@ const speaks = (input: SpriteInput) => !input.quiet && input.state !== "idle";
 
 const bubbleText = (input: SpriteInput, path: string) => {
   const name = path.slice(path.lastIndexOf("/") + 1);
-  return input.verb ? `${input.verb} ${name}` : name;
+  return input.op === "read"
+    ? m(msg("Read {name}", { name }))
+    : input.op === "edit"
+      ? m(msg("Edit {name}", { name }))
+      : name;
 };
 
 function createSpriteLayer() {
@@ -721,7 +728,10 @@ function createSpriteLayer() {
     walker.el.style.setProperty("--code-map-color", input.color);
     walker.el.classList.toggle("opacity-50", input.quiet);
     const path = walker.place?.kind === "file" ? walker.place.path : null;
-    walker.el.setAttribute("aria-label", path === null ? input.title : `${input.title} at ${path}`);
+    walker.el.setAttribute(
+      "aria-label",
+      path === null ? input.title : m(msg("{title} at {path}", { title: input.title, path })),
+    );
     if (path !== null) walker.el.dataset.path = path;
     if (!speaks(input)) walker.el.querySelector("[data-testid=code-map-say]")?.remove();
   };

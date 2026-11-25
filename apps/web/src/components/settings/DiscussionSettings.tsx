@@ -8,6 +8,7 @@ import {
   type SecretReference,
   type VoiceSynthesisSettings,
 } from "@t3tools/contracts";
+import { msg, T, useGT, useMessages } from "gt-react";
 import { type CSSProperties, useState } from "react";
 
 import {
@@ -21,18 +22,19 @@ import { Button } from "../ui/button";
 import { DraftInput } from "../ui/draft-input";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
 import { SettingResetButton, SettingsRow, SettingsSection } from "./settingsLayout";
-import { searchableSetting, type SettingsSearchItemId } from "./settingsSearch";
+import { useSearchableSetting, type SettingsSearchItemId } from "./settingsSearch";
 import { useOptionalSettingsScope } from "./SettingsScopeContext";
 import { SecretSourceInput, useSecretSources } from "./SecretSourceInput";
 
-const MIC_MODE_LABELS: Record<DiscussionMicMode, string> = {
-  open: "Open mic",
-  push: "Push to talk",
-};
+const MIC_MODE_LABELS = {
+  open: msg("Open mic"),
+  push: msg("Push to talk"),
+} satisfies Record<DiscussionMicMode, string>;
 const MIN_END_OF_SPEECH_MS = 300;
 const MAX_END_OF_SPEECH_MS = 1_500;
 
 function ElevenLabsKeyControl({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
   const saved = useEnvironmentSettings(
     environmentId,
     (settings) => settings.voiceSynthesis.elevenlabs,
@@ -45,13 +47,13 @@ function ElevenLabsKeyControl({ environmentId }: { readonly environmentId: Envir
   return (
     <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-80">
       <SecretSourceInput
-        aria-label="ElevenLabs API key"
+        aria-label={gt("ElevenLabs API key")}
         className="min-w-0 flex-1"
         value={isSecretReference(saved) ? saved : ""}
         sources={sources}
         configured={typeof saved === "string" && saved !== ""}
         disabled={!canManage}
-        placeholder="Enter API key"
+        placeholder={gt("Enter API key")}
         onCommit={(next) => {
           if (next.trim()) save(next.trim());
         }}
@@ -59,7 +61,7 @@ function ElevenLabsKeyControl({ environmentId }: { readonly environmentId: Envir
       />
       {saved !== "" && canManage ? (
         <Button size="xs" variant="ghost-destructive" onClick={() => save("")}>
-          Remove
+          <T>Remove</T>
         </Button>
       ) : null}
     </div>
@@ -67,6 +69,7 @@ function ElevenLabsKeyControl({ environmentId }: { readonly environmentId: Envir
 }
 
 function VoiceIdControl({ environmentId }: { readonly environmentId: EnvironmentId }) {
+  const gt = useGT();
   const voiceId = useEnvironmentSettings(
     environmentId,
     (settings) => settings.voiceSynthesis.voiceId,
@@ -75,12 +78,12 @@ function VoiceIdControl({ environmentId }: { readonly environmentId: Environment
   const canManage = useEnvironmentScope(environmentId, AuthSettingsWriteScope);
   return (
     <DraftInput
-      aria-label="ElevenLabs voice ID"
+      aria-label={gt("ElevenLabs voice ID")}
       className="w-full sm:w-56"
       size="sm"
       font="mono"
       value={voiceId}
-      placeholder="Default voice"
+      placeholder={gt("Default voice")}
       disabled={!canManage}
       spellCheck={false}
       autoComplete="off"
@@ -98,26 +101,31 @@ const VOICE_SLIDERS = [
   {
     field: "stability",
     searchId: "discussion-voice-stability",
-    title: "Stability",
-    description: "Lower sounds more expressive; higher sounds steadier.",
+    title: msg("Stability"),
+    resetLabel: msg("Reset stability to default"),
+    description: msg("Lower sounds more expressive; higher sounds steadier."),
   },
   {
     field: "similarity",
     searchId: "discussion-voice-similarity",
-    title: "Similarity",
-    description: "How closely the voice keeps to the original voice.",
+    title: msg("Similarity"),
+    resetLabel: msg("Reset similarity to default"),
+    description: msg("How closely the voice keeps to the original voice."),
   },
   {
     field: "cloneStrength",
     searchId: "discussion-voice-clone-strength",
-    title: "Clone strength",
-    description:
+    title: msg("Clone strength"),
+    resetLabel: msg("Reset clone strength to default"),
+    description: msg(
       "For a professional voice clone, how closely it matches the clone's samples. Other voices ignore it.",
+    ),
   },
 ] as const satisfies ReadonlyArray<{
   field: VoiceSliderField;
   searchId: SettingsSearchItemId;
   title: string;
+  resetLabel: string;
   description: string;
 }>;
 
@@ -129,7 +137,9 @@ function VoiceSliderRow({
   readonly environmentId: EnvironmentId;
   readonly slider: (typeof VOICE_SLIDERS)[number];
 }) {
-  const { field, searchId, title, description } = slider;
+  const { field, searchId, title, resetLabel, description } = slider;
+  const m = useMessages();
+  const searchableSetting = useSearchableSetting();
   const saved = useEnvironmentSettings(
     environmentId,
     (settings): VoiceSynthesisSettings[VoiceSliderField] => settings.voiceSynthesis[field],
@@ -151,12 +161,12 @@ function VoiceSliderRow({
   return (
     <SettingsRow
       {...searchableSetting(searchId)}
-      title={title}
-      description={description}
+      title={m(title)}
+      description={m(description)}
       resetAction={
         value !== defaultValue && canManage ? (
           <SettingResetButton
-            label={title.toLowerCase()}
+            ariaLabel={m(resetLabel)}
             onClick={() => {
               setDraft(null);
               save(defaultValue);
@@ -173,7 +183,7 @@ function VoiceSliderRow({
             {value}%
           </output>
           <input
-            aria-label={title}
+            aria-label={m(title)}
             className="settings-slider min-w-0 flex-1"
             id={inputId}
             min={0}
@@ -203,6 +213,9 @@ function VoiceSliderRow({
 
 /** Settings → Voice → Discussions: the voice the agent answers in, and how the mic takes turns. */
 export function DiscussionSettings() {
+  const gt = useGT();
+  const m = useMessages();
+  const searchableSetting = useSearchableSetting();
   const micMode = useClientSettings((settings) => settings.discussionMicMode);
   const endOfSpeechMs = useClientSettings((settings) => settings.discussionEndOfSpeechMs);
   const environment = useOptionalSettingsScope()?.environment ?? null;
@@ -214,14 +227,17 @@ export function DiscussionSettings() {
   } as CSSProperties;
 
   return (
-    <SettingsSection id={searchableSetting("voice-discussions").id} title="Discussions">
+    <SettingsSection id={searchableSetting("voice-discussions").id} title={gt("Discussions")}>
       <SettingsRow
         {...searchableSetting("discussion-elevenlabs-key")}
-        title="ElevenLabs API key"
+        title={gt("ElevenLabs API key")}
         description={
           environment
-            ? `The agent answers in an ElevenLabs voice. The key stays on ${environment.label}, and anyone who can start a discussion there uses it.`
-            : "Connect an environment to add the ElevenLabs key its discussions speak with."
+            ? gt(
+                "The agent answers in an ElevenLabs voice. The key stays on {environment}, and anyone who can start a discussion there uses it.",
+                { environment: environment.label },
+              )
+            : gt("Connect an environment to add the ElevenLabs key its discussions speak with.")
         }
         control={
           environment ? <ElevenLabsKeyControl environmentId={environment.environmentId} /> : null
@@ -230,8 +246,10 @@ export function DiscussionSettings() {
       {environment ? (
         <SettingsRow
           {...searchableSetting("discussion-voice-id")}
-          title="Voice ID"
-          description="An ElevenLabs voice ID, from the voice's page in ElevenLabs. Leave blank for the default voice."
+          title={gt("Voice ID")}
+          description={gt(
+            "An ElevenLabs voice ID, from the voice's page in ElevenLabs. Leave blank for the default voice.",
+          )}
           control={<VoiceIdControl environmentId={environment.environmentId} />}
         />
       ) : null}
@@ -246,8 +264,10 @@ export function DiscussionSettings() {
         : null}
       <SettingsRow
         {...searchableSetting("discussion-mic-mode")}
-        title="Microphone"
-        description="Open mic hears when you start and stop talking, and talking over the agent cuts it off; use headphones. Push to talk listens only while you hold the dictation shortcut or the strip's button."
+        title={gt("Microphone")}
+        description={gt(
+          "Open mic hears when you start and stop talking, and talking over the agent cuts it off; use headphones. Push to talk listens only while you hold the dictation shortcut or the strip's button.",
+        )}
         control={
           <Select
             value={micMode}
@@ -255,13 +275,17 @@ export function DiscussionSettings() {
               if (value) void updateClientSettings({ discussionMicMode: value });
             }}
           >
-            <SelectTrigger size="sm" aria-label="Discussion microphone mode" className="max-w-48">
-              <SelectValue>{MIC_MODE_LABELS[micMode]}</SelectValue>
+            <SelectTrigger
+              size="sm"
+              aria-label={gt("Discussion microphone mode")}
+              className="max-w-48"
+            >
+              <SelectValue>{m(MIC_MODE_LABELS[micMode])}</SelectValue>
             </SelectTrigger>
             <SelectPopup align="end" alignItemWithTrigger={false}>
               {(Object.keys(MIC_MODE_LABELS) as DiscussionMicMode[]).map((mode) => (
                 <SelectItem key={mode} value={mode}>
-                  {MIC_MODE_LABELS[mode]}
+                  {m(MIC_MODE_LABELS[mode])}
                 </SelectItem>
               ))}
             </SelectPopup>
@@ -270,12 +294,14 @@ export function DiscussionSettings() {
       />
       <SettingsRow
         {...searchableSetting("discussion-end-of-speech")}
-        title="End of speech"
-        description="On open mic, how long a pause ends what you are saying. Shorter answers sooner; longer lets you pause to think."
+        title={gt("End of speech")}
+        description={gt(
+          "On open mic, how long a pause ends what you are saying. Shorter answers sooner; longer lets you pause to think.",
+        )}
         resetAction={
           endOfSpeechMs !== DEFAULT_DISCUSSION_END_OF_SPEECH_MS ? (
             <SettingResetButton
-              label="end of speech"
+              ariaLabel={gt("Reset end of speech to default")}
               onClick={() =>
                 void updateClientSettings({
                   discussionEndOfSpeechMs: DEFAULT_DISCUSSION_END_OF_SPEECH_MS,
@@ -293,7 +319,7 @@ export function DiscussionSettings() {
               {endOfSpeechMs} ms
             </output>
             <input
-              aria-label="End of speech"
+              aria-label={gt("End of speech")}
               className="settings-slider min-w-0 flex-1"
               id="discussion-end-of-speech"
               min={MIN_END_OF_SPEECH_MS}
